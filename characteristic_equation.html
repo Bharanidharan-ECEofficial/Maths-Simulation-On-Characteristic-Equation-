@@ -1,0 +1,629 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Characteristic Equation Simulator</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: linear-gradient(135deg,#07152d,#123c63);
+  color: white;
+  text-align: center;
+}
+
+header { padding: 30px 15px; }
+
+h1 { color: #55e6ff; font-size: 32px; }
+
+.container {
+  width: 92%;
+  max-width: 950px;
+  margin: auto;
+}
+
+.card {
+  background: rgba(255,255,255,.09);
+  border: 1px solid rgba(255,255,255,.15);
+  border-radius: 15px;
+  padding: 22px;
+  margin: 20px 0;
+}
+
+select, input {
+  padding: 12px;
+  border-radius: 7px;
+  border: 1px solid #8bbbd5;
+  font-size: 16px;
+}
+
+button {
+  background: #39d5ff;
+  border: none;
+  border-radius: 7px;
+  padding: 12px 18px;
+  margin: 7px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:hover { background: #ffe66d; }
+
+.matrix {
+  display: grid;
+  gap: 9px;
+  justify-content: center;
+  margin: 20px auto;
+}
+
+.matrix input {
+  width: 65px;
+  text-align: center;
+  background: white;
+  color: #123;
+}
+
+.equation {
+  color: #ffe66d;
+  font-size: 22px;
+  font-weight: bold;
+  margin: 15px;
+  overflow-wrap: anywhere;
+}
+
+.result {
+  color: #64ffb5;
+  font-size: 20px;
+  font-weight: bold;
+}
+
+#steps {
+  min-height: 110px;
+  font-size: 18px;
+  line-height: 1.7;
+}
+
+canvas {
+  width: 100%;
+  max-width: 600px;
+  height: 300px;
+  background: white;
+  border-radius: 10px;
+}
+
+.small {
+  color: #bcd7e9;
+  font-size: 13px;
+}
+
+.error { color: #ff9d9d; }
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>CHARACTERISTIC EQUATION</h1>
+<p>Interactive Mathematical Simulation</p>
+<p>Understand matrices, determinants and eigenvalues</p>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h2>1. Select Matrix Size</h2>
+
+<select id="size" onchange="createMatrix()">
+<option value="2">2 × 2 Matrix</option>
+<option value="3">3 × 3 Matrix</option>
+</select>
+
+<h3>Enter Matrix Values</h3>
+
+<div id="matrix" class="matrix"></div>
+
+<button onclick="loadExample()">Load Example</button>
+<button onclick="calculate()">Calculate</button>
+
+<p class="small">Enter integer or decimal values in the matrix.</p>
+<div id="error" class="error"></div>
+</div>
+
+<div class="card">
+<h2>2. Characteristic Equation</h2>
+<p>Formula:</p>
+<div class="equation">det(A - λI) = 0</div>
+
+<div id="equation" class="equation">
+Your equation will appear here.
+</div>
+
+<div id="determinant"></div>
+<div id="eigenvalues" class="result"></div>
+</div>
+
+<div class="card">
+<h2>3. Step-by-Step Calculation</h2>
+
+<div id="steps">
+Enter a matrix and click Calculate.
+</div>
+
+<button onclick="previousStep()">Previous</button>
+<button onclick="nextStep()">Next</button>
+<button onclick="playSteps()">▶ Play</button>
+<button onclick="pauseSteps()">⏸ Pause</button>
+<button onclick="resetSteps()">↻ Reset</button>
+</div>
+
+<div class="card">
+<h2>4. Matrix Transformation Animation</h2>
+<p>See how the matrix transforms a unit square.</p>
+
+<canvas id="graph" width="600" height="300"></canvas>
+
+<p id="animationInfo">Calculate a matrix to start the animation.</p>
+<button onclick="startAnimation()">Start Animation</button>
+<button onclick="stopAnimation()">Stop Animation</button>
+</div>
+
+<div class="card">
+<h2>5. Real-Life Applications</h2>
+<p>📡 Mobile Network Signal Processing</p>
+<p>🚗 Vehicle Stability Analysis</p>
+<p>🏗️ Structural Engineering</p>
+<p>🤖 Robotics and AI</p>
+<p>⚡ Electrical Circuit Analysis</p>
+</div>
+
+<div class="card">
+<h2>Conclusion</h2>
+<p>
+Characteristic equations help us find eigenvalues of matrices.
+These eigenvalues are useful for understanding stability,
+transformations and behaviour in real-world systems.
+</p>
+<h3 style="color:#55e6ff">Thank You!</h3>
+</div>
+
+</div>
+
+<script>
+
+let matrix = [];
+let steps = [];
+let stepIndex = 0;
+let stepTimer = null;
+let animationId = null;
+let currentMatrix = null;
+let animationAngle = 0;
+
+function createMatrix() {
+  const n = Number(document.getElementById("size").value);
+  const box = document.getElementById("matrix");
+
+  box.style.gridTemplateColumns = `repeat(${n}, 65px)`;
+  box.innerHTML = "";
+
+  for(let i=0;i<n*n;i++) {
+    const input = document.createElement("input");
+    input.type = "number";
+    input.step = "any";
+    input.id = "m"+i;
+    input.value = i % (n+1) === 0 ? "2" : "1";
+    box.appendChild(input);
+  }
+
+  clearResults();
+}
+
+function clearResults() {
+  document.getElementById("error").innerText = "";
+  document.getElementById("equation").innerText =
+    "Your equation will appear here.";
+  document.getElementById("determinant").innerText = "";
+  document.getElementById("eigenvalues").innerText = "";
+  document.getElementById("steps").innerText =
+    "Enter a matrix and click Calculate.";
+  currentMatrix = null;
+  stopAnimation();
+  pauseSteps();
+  clearCanvas();
+}
+
+function loadExample() {
+  const n = Number(document.getElementById("size").value);
+
+  const examples = {
+    2: [[4,1],[2,3]],
+    3: [[2,1,0],[1,2,1],[0,1,2]]
+  };
+
+  const A = examples[n];
+
+  for(let i=0;i<n;i++) {
+    for(let j=0;j<n;j++) {
+      document.getElementById("m"+(i*n+j)).value = A[i][j];
+    }
+  }
+
+  calculate();
+}
+
+function determinant(A) {
+  const n = A.length;
+
+  if(n===1) return A[0][0];
+
+  if(n===2)
+    return A[0][0]*A[1][1]-A[0][1]*A[1][0];
+
+  let d=0;
+
+  for(let j=0;j<n;j++) {
+    const minor = A.slice(1).map(row =>
+      row.filter((_,k)=>k!==j)
+    );
+
+    d += (j%2===0 ? 1:-1)*A[0][j]*determinant(minor);
+  }
+
+  return d;
+}
+
+function format(x) {
+  if(Math.abs(x)<1e-9) return "0";
+  return Number(x.toFixed(5)).toString();
+}
+
+function polynomial(coeff) {
+  let output = "";
+
+  coeff.forEach((c,i)=>{
+    if(Math.abs(c)<1e-9) return;
+
+    const power = coeff.length-1-i;
+    const sign = c<0 ? " - " : (output ? " + " : "");
+    const value = Math.abs(c);
+    const variable = power===0 ? "" :
+      power===1 ? "λ" : "λ^"+power;
+
+    output += sign +
+      (value===1 && power>0 ? "" : format(value)) + variable;
+  });
+
+  return output || "0";
+}
+
+// Complex arithmetic for cubic eigenvalues
+
+function add(a,b) {
+  return {re:a.re+b.re,im:a.im+b.im};
+}
+function sub(a,b) {
+  return {re:a.re-b.re,im:a.im-b.im};
+}
+function mul(a,b) {
+  return {
+    re:a.re*b.re-a.im*b.im,
+    im:a.re*b.im+a.im*b.re
+  };
+}
+function div(a,b) {
+  const d=b.re*b.re+b.im*b.im;
+  return {
+    re:(a.re*b.re+a.im*b.im)/d,
+    im:(a.im*b.re-a.re*b.im)/d
+  };
+}
+function abs(a) {
+  return Math.hypot(a.re,a.im);
+}
+
+function cubicRoots(c) {
+  // c contains [1, a, b, d]
+  const radius = 1+Math.max(...c.slice(1).map(Math.abs));
+
+  let roots = [
+    {re:radius,im:0},
+    {re:-radius/2,im:radius*0.8660254},
+    {re:-radius/2,im:-radius*0.8660254}
+  ];
+
+  function evaluate(z) {
+    let result={re:c[0],im:0};
+    for(let i=1;i<4;i++) {
+      result=add(mul(result,z),{re:c[i],im:0});
+    }
+    return result;
+  }
+
+  for(let k=0;k<500;k++) {
+    let maxChange=0;
+
+    for(let i=0;i<3;i++) {
+      let denominator={re:1,im:0};
+
+      for(let j=0;j<3;j++) {
+        if(i!==j) {
+          denominator=mul(denominator,sub(roots[i],roots[j]));
+        }
+      }
+
+      if(abs(denominator)<1e-20) continue;
+
+      const change=div(evaluate(roots[i]),denominator);
+      roots[i]=sub(roots[i],change);
+      maxChange=Math.max(maxChange,abs(change));
+    }
+
+    if(maxChange<1e-11) break;
+  }
+
+  return roots;
+}
+
+function calculate() {
+  const n=Number(document.getElementById("size").value);
+  const A=[];
+
+  try {
+    for(let i=0;i<n;i++) {
+      const row=[];
+
+      for(let j=0;j<n;j++) {
+        const value=document.getElementById("m"+(i*n+j)).value;
+
+        if(value.trim()==="" || !Number.isFinite(Number(value)))
+          throw new Error("Please enter all matrix values.");
+
+        row.push(Number(value));
+      }
+
+      A.push(row);
+    }
+  } catch(e) {
+    document.getElementById("error").innerText=e.message;
+    return;
+  }
+
+  const det=determinant(A);
+  let coeff=[];
+  let roots=[];
+
+  const trace=A.reduce((s,row,i)=>s+row[i],0);
+
+  if(n===2) {
+    coeff=[1,-trace,det];
+
+    const discriminant=trace*trace-4*det;
+
+    if(discriminant>=0) {
+      roots=[
+        (trace+Math.sqrt(discriminant))/2,
+        (trace-Math.sqrt(discriminant))/2
+      ].map(x=>({re:x,im:0}));
+    } else {
+      roots=[
+        {re:trace/2,im:Math.sqrt(-discriminant)/2},
+        {re:trace/2,im:-Math.sqrt(-discriminant)/2}
+      ];
+    }
+
+  } else {
+    let minorSum=0;
+
+    for(let i=0;i<3;i++) {
+      for(let j=i+1;j<3;j++) {
+        minorSum+=A[i][i]*A[j][j]-A[i][j]*A[j][i];
+      }
+    }
+
+    coeff=[1,-trace,minorSum,-det];
+    roots=cubicRoots(coeff);
+  }
+
+  const equation=polynomial(coeff)+" = 0";
+
+  document.getElementById("equation").innerText=equation;
+  document.getElementById("determinant").innerHTML=
+    "<p>Determinant of A: <b>"+format(det)+"</b></p>";
+
+  const rootText=roots.map((z,i)=>{
+    const real=Math.abs(z.re)<1e-7?0:z.re;
+    const imaginary=Math.abs(z.im)<1e-7?0:z.im;
+
+    if(imaginary===0) return "λ"+(i+1)+" = "+format(real);
+
+    return "λ"+(i+1)+" = "+format(real)+
+      (imaginary<0?" - ":" + ")+format(Math.abs(imaginary))+"i";
+  });
+
+  document.getElementById("eigenvalues").innerText=
+    "Eigenvalues: "+rootText.join(" | ");
+
+  steps=[
+    "Step 1: Given matrix A = "+
+      JSON.stringify(A),
+
+    "Step 2: Apply the characteristic equation formula: det(A - λI) = 0.",
+
+    "Step 3: Form the matrix A - λI by subtracting λ from every diagonal element.",
+
+    "Step 4: Expand the determinant and simplify the expression.",
+
+    "Step 5: Characteristic equation: "+equation,
+
+    "Step 6: Solve the characteristic polynomial.",
+
+    "Step 7: Eigenvalues: "+rootText.join(", "),
+
+    "Final Result: The eigenvalues of the given matrix have been calculated successfully."
+  ];
+
+  stepIndex=0;
+  showStep();
+
+  currentMatrix=A;
+  document.getElementById("error").innerText="";
+  document.getElementById("animationInfo").innerText=
+    "Matrix transformation is ready!";
+
+  drawTransformation(0);
+}
+
+function showStep() {
+  document.getElementById("steps").innerText=
+    steps[stepIndex] || "Calculate a matrix first.";
+
+}
+
+function nextStep() {
+  if(!steps.length) return;
+  stepIndex=Math.min(stepIndex+1,steps.length-1);
+  showStep();
+}
+
+function previousStep() {
+  if(!steps.length) return;
+  stepIndex=Math.max(0,stepIndex-1);
+  showStep();
+}
+
+function playSteps() {
+  if(!steps.length || stepTimer) return;
+
+  stepTimer=setInterval(()=>{
+    if(stepIndex<steps.length-1) {
+      nextStep();
+    } else {
+      pauseSteps();
+    }
+  },2500);
+}
+
+function pauseSteps() {
+  clearInterval(stepTimer);
+  stepTimer=null;
+}
+
+function resetSteps() {
+  pauseSteps();
+  stepIndex=0;
+  showStep();
+}
+
+// Matrix transformation visualisation
+
+const canvas=document.getElementById("graph");
+const ctx=canvas.getContext("2d");
+
+function clearCanvas() {
+  ctx.clearRect(0,0,600,300);
+}
+
+function drawTransformation(t) {
+  clearCanvas();
+
+  if(!currentMatrix) return;
+
+  const A=currentMatrix;
+  const a=A[0][0], b=A[0][1];
+  const c=A[1][0], d=A[1][1];
+
+  const maxValue=Math.max(
+    Math.abs(a)+Math.abs(b),
+    Math.abs(c)+Math.abs(d),1
+  );
+
+  const factor=90/maxValue;
+
+  ctx.save();
+  ctx.translate(300,150);
+
+  ctx.strokeStyle="#dddddd";
+  ctx.lineWidth=1;
+
+  ctx.beginPath();
+  ctx.moveTo(-280,0);
+  ctx.lineTo(280,0);
+  ctx.moveTo(0,-130);
+  ctx.lineTo(0,130);
+  ctx.stroke();
+
+  // Original square
+  ctx.strokeStyle="#999999";
+  ctx.setLineDash([5,5]);
+  ctx.strokeRect(-factor,-factor,2*factor,2*factor);
+  ctx.setLineDash([]);
+
+  // Animated transformed square
+  const blend=0.5-0.5*Math.cos(t);
+
+  const points=[
+    [-1,-1],[1,-1],[1,1],[-1,1]
+  ];
+
+  ctx.beginPath();
+
+  points.forEach((p,i)=>{
+    const x=p[0], y=p[1];
+
+    const tx=(1-blend)*x+blend*(a*x+b*y);
+    const ty=(1-blend)*y+blend*(c*x+d*y);
+
+    const X=tx*factor;
+    const Y=-ty*factor;
+
+    if(i===0) ctx.moveTo(X,Y);
+    else ctx.lineTo(X,Y);
+  });
+
+  ctx.closePath();
+  ctx.fillStyle="rgba(0,150,255,0.25)";
+  ctx.fill();
+  ctx.strokeStyle="#0077cc";
+  ctx.lineWidth=3;
+  ctx.stroke();
+
+  ctx.restore();
+
+  document.getElementById("animationInfo").innerText=
+    "Transformation progress: "+Math.round(blend*100)+"%";
+}
+
+function animate() {
+  if(!currentMatrix) return;
+  animationAngle+=0.035;
+  drawTransformation(animationAngle);
+  animationId=requestAnimationFrame(animate);
+}
+
+function startAnimation() {
+  if(!currentMatrix) {
+    document.getElementById("animationInfo").innerText=
+      "Please calculate a matrix first.";
+    return;
+  }
+
+  if(animationId) return;
+  animate();
+}
+
+function stopAnimation() {
+  if(animationId) {
+    cancelAnimationFrame(animationId);
+    animationId=null;
+  }
+}
+
+createMatrix();
+
+</script>
+</body>
+</html>
